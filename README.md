@@ -43,6 +43,4 @@ npm run build
 3. Import this repo in Vercel and set the variables from `.env.example`, with `APP_URL` set to your Vercel or custom domain.
 4. Deploy. The free Vercel Hobby plan is for non-commercial use, so move to Pro before adding ads.
 
-## Not built yet
 
-Push/SMS notifications, recurring trips, ratings, driver mode with gas split, Google Places search for custom addresses, and analytics/A-B testing of match thresholds. See the PRD for the full plan.
