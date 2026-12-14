@@ -1,13 +1,20 @@
 import { saveProfile, signOut, unblockUser } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/forms";
-import { Button, Card, Field, Notice, inputClass } from "@/components/ui";
+import { NotificationSettings } from "@/components/notification-settings";
+import { Button, Card, Field, Notice, TrustBadge, inputClass } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { User } from "@/lib/models";
+import { maskPhone } from "@/lib/phone";
+import { pushEnabled } from "@/lib/push";
+import { ratingSummaries } from "@/lib/ratings";
+import { smsEnabled } from "@/lib/sms";
 
 export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
   const user = await requireUser({ allowIncompleteProfile: true });
   const { welcome } = await searchParams;
   const blocked = await User.find({ _id: { $in: user.blocked ?? [] } }, { name: 1 }).lean();
+  const myRating = (await ratingSummaries([user._id])).get(String(user._id));
+  const codePending = !!(user.phoneCode?.expiresAt && new Date(user.phoneCode.expiresAt) > new Date());
   return (
     <div className="space-y-6">
       <Card className="space-y-4">
@@ -23,7 +30,30 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           <SubmitButton>Save</SubmitButton>
         </ActionForm>
         <p className="text-xs text-slate-500">Signed in as {user.email}</p>
+        {myRating && myRating.count > 0 && (
+          <p className="text-sm">
+            {myRating.average === null ? (
+              <span className="text-slate-500">You have {myRating.count} rating{myRating.count > 1 ? "s" : ""}. Your average shows after 3.</span>
+            ) : (
+              <>Your rating: <TrustBadge summary={myRating} /></>
+            )}
+          </p>
+        )}
       </Card>
+
+      {user.name && (
+        <Card className="space-y-3">
+          <h2 className="font-semibold">Notifications</h2>
+          <NotificationSettings
+            prefs={{ email: user.notify?.email !== false, push: user.notify?.push !== false, sms: !!user.notify?.sms }}
+            pushKey={pushEnabled() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : null}
+            smsAvailable={smsEnabled() || process.env.NODE_ENV !== "production"}
+            phone={user.phone ? maskPhone(user.phone) : null}
+            phoneVerified={!!user.phoneVerifiedAt}
+            codePending={codePending}
+          />
+        </Card>
+      )}
 
       {blocked.length > 0 && (
         <Card className="space-y-2">
