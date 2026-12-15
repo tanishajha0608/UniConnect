@@ -45,14 +45,31 @@ export type FormState = { error?: string; ok?: string; devLink?: string } | unde
 export async function requestLoginLink(_: FormState, form: FormData): Promise<FormState> {
   const email = normalizeEmail(String(form.get("email") ?? ""));
   if (!isAllowedEmail(email)) return { error: "Use your @ucr.edu email address." };
-  const token = await createLoginToken(email);
+
+  // Setup problems show as a clear message (and the real cause in the server log) instead of a blank error page.
+  let token: string | null;
+  try {
+    token = await createLoginToken(email);
+  } catch (e) {
+    console.error("[sign-in] database error:", e);
+    return {
+      error: process.env.MONGODB_URI
+        ? "Sign-in is down: the app can't reach its database. Please try again later."
+        : "Sign-in isn't set up yet: the database setting (MONGODB_URI) is missing.",
+    };
+  }
   if (!token) return { error: "Too many sign-in links. Try again in an hour." };
   const link = appUrl(`/api/auth/verify?token=${encodeURIComponent(token)}`);
-  await sendMail({
-    to: email,
-    subject: "Your UniConnect sign-in link",
-    text: `Tap to sign in to UniConnect:\n\n${link}\n\nThis link works once and expires in 15 minutes. If you didn't ask for it, ignore this email.`,
-  });
+  try {
+    await sendMail({
+      to: email,
+      subject: "Your UniConnect sign-in link",
+      text: `Tap to sign in to UniConnect:\n\n${link}\n\nThis link works once and expires in 15 minutes. If you didn't ask for it, ignore this email.`,
+    });
+  } catch (e) {
+    console.error("[sign-in] email error:", e);
+    return { error: "We couldn't send the sign-in email. Please try again in a few minutes." };
+  }
   const devLink = !process.env.RESEND_API_KEY && process.env.NODE_ENV !== "production" ? link : undefined;
   return { ok: `We sent a sign-in link to ${email}. It expires in 15 minutes.`, devLink };
 }
