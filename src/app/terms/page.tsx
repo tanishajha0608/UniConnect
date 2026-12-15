@@ -17,8 +17,21 @@ export default function Terms() {
       </ul>
       <h2 className="font-semibold">Paying</h2>
       <p>One rider books and pays the rideshare. Others pay that rider back directly. UniConnect never holds money and can&apos;t resolve payment disputes.</p>
+      <h2 className="font-semibold">Driving other students</h2>
+      <p>
+        If you drive, riders only share the real cost of gas, tolls and parking, split equally with you. You can&apos;t charge more than that or
+        make a profit, and UniConnect caps the amount you can enter. Driving for profit can break your insurance policy and California rules for paid
+        drivers. Make sure you have a valid license and insurance.
+      </p>
+      <h2 className="font-semibold">Ratings</h2>
+      <p>After a ride you can rate the people you rode with. Others only see an average once you have 3 ratings. Comments go only to UniConnect staff.</p>
       <h2 className="font-semibold">Your data</h2>
-      <p>We store your UCR email, name, optional Venmo handle and your trips. Trips are deleted 90 days after they end. Your exact location is never shared.</p>
+      <p>
+        We store your UCR email, name, optional Venmo handle and phone number, your trips and ratings, and basic usage events (for example
+        &quot;posted a trip&quot;) to improve matching. Trips are deleted 90 days after they end and usage events after a year. If you search a custom
+        address, other students only see the area until you&apos;re matched; your ride group sees the address. If you add a phone number, we only text
+        you on ride days. Reply STOP to any text to opt out.
+      </p>
     </Card>
   );
 }

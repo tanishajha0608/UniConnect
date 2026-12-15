@@ -23,6 +23,10 @@ export type MatchableTrip = {
   windowStart: Date;
   windowEnd: Date;
   riders: number; // people travelling on this trip, including the poster
+  /** "driver" trips offer their own car; riders split gas instead of a rideshare fare. */
+  role?: "rider" | "driver";
+  /** Open seats a driver offers (not counting people already in the car). */
+  seats?: number;
 };
 
 export type MatchResult = {
@@ -53,11 +57,14 @@ export function scoreMatch(mine: MatchableTrip, other: MatchableTrip, cfg = MATC
   const destKm = distanceKm(mine.destination, other.destination);
   const originKm = distanceKm(mine.origin, other.origin);
   const riders = mine.riders + other.riders;
+  const driver = mine.role === "driver" ? mine : other.role === "driver" ? other : null;
+  const passenger = driver === mine ? other : mine;
 
   // Hard filters
+  if (mine.role === "driver" && other.role === "driver") return null; // two cars don't share
   if (gap > cfg.maxTimeGapMin) return null;
   if (destKm > cfg.maxDestKm || originKm > cfg.maxOriginKm) return null;
-  if (riders > cfg.xlCarSeats) return null;
+  if (driver ? passenger.riders > (driver.seats ?? 0) : riders > cfg.xlCarSeats) return null;
 
   const w = cfg.weights;
   const time = w.time * linear(gap, 0, cfg.maxTimeGapMin);
@@ -66,7 +73,7 @@ export function scoreMatch(mine: MatchableTrip, other: MatchableTrip, cfg = MATC
   // Straight-line proxy for the extra distance a shared route adds.
   const detourKm = destKm + originKm;
   const detour = w.detour * linear(detourKm, 1, 20);
-  const needsXL = riders > cfg.standardCarSeats;
+  const needsXL = !driver && riders > cfg.standardCarSeats;
   const groupFit = needsXL ? w.groupFit / 2 : w.groupFit;
 
   const score = Math.round(time + destination + origin + detour + groupFit);
@@ -80,6 +87,8 @@ export function scoreMatch(mine: MatchableTrip, other: MatchableTrip, cfg = MATC
   if (originKm < 1) reasons.push(`Same pickup: ${other.origin.name}`);
   else reasons.push(`Pickup ${originKm.toFixed(1)} km from yours`);
   if (needsXL) reasons.push(`${riders} riders together, needs an XL`);
+  if (driver === other) reasons.push(`Driving with ${driver.seats} open seat${driver.seats === 1 ? "" : "s"}: you split gas, not a rideshare fare`);
+  if (driver === mine) reasons.push("Needs a ride: they'd chip in for gas");
 
   return { trip: other, score, reasons, needsXL };
 }

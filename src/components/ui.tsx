@@ -46,3 +46,14 @@ export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?
   };
   return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>;
 }
+
+/** Shown next to a rider's name once enough people have rated them. */
+export function TrustBadge({ summary }: { summary?: { count: number; average: number | null; trusted: boolean } }) {
+  if (!summary || summary.average === null) return null;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300" title={`${summary.count} ratings`}>
+      {summary.trusted && <Badge tone="green">Trusted rider</Badge>}
+      <span aria-label={`Rated ${summary.average} out of 5`}>★ {summary.average.toFixed(1)} ({summary.count})</span>
+    </span>
+  );
+}

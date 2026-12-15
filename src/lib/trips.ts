@@ -17,6 +17,8 @@ export function toMatchable(t: TripDoc): MatchableTrip {
     windowStart: new Date(t.windowStart),
     windowEnd: new Date(t.windowEnd),
     riders: t.riders ?? 1,
+    role: t.role === "driver" ? "driver" : "rider",
+    seats: t.seats ?? undefined,
   };
 }
 
@@ -24,7 +26,11 @@ export function toMatchable(t: TripDoc): MatchableTrip {
  * Candidate filter in the database (open or matched trips, nearby destination,
  * overlapping time), then scoring in code. Users either side has blocked are excluded.
  */
-export async function findMatches(trip: TripDoc, viewerBlocked: Types.ObjectId[] = []): Promise<MatchResult[]> {
+export async function findMatches(
+  trip: TripDoc,
+  viewerBlocked: Types.ObjectId[] = [],
+  minScore: number = MATCH_CONFIG.minScore,
+): Promise<MatchResult[]> {
   await connectDB();
   const pad = MATCH_CONFIG.maxTimeGapMin * 60_000;
   const blockedMe = await User.find({ blocked: trip.user }, { _id: 1 }).lean();
@@ -51,6 +57,7 @@ export async function findMatches(trip: TripDoc, viewerBlocked: Types.ObjectId[]
   return rankMatches(
     mine,
     candidates.filter((c) => !(trip.ride && c.ride && String(c.ride) === String(trip.ride))).map(toMatchable),
+    { ...MATCH_CONFIG, minScore },
   );
 }
 
@@ -67,4 +74,9 @@ export async function listUpcomingTrips(userId: Types.ObjectId): Promise<TripDoc
   return (await Trip.find({ user: userId, status: { $ne: "cancelled" }, windowEnd: { $gt: new Date(Date.now() - 86400_000) } })
     .sort({ windowStart: 1 })
     .lean()) as TripDoc[];
+}
+
+/** True once the earliest trip in a ride has started, so riders can rate each other. */
+export function hasDeparted(trips: { windowStart: Date }[], now = Date.now()): boolean {
+  return trips.some((t) => new Date(t.windowStart).getTime() < now);
 }
